@@ -1,0 +1,19 @@
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+*.egg-info/
+build/
+dist/
+
+# Tools
+.pytest_cache/
+.ruff_cache/
+
+# Secrets and local settings
+.env
+
+# Pipeline output
+work/
+out/
+evals/results/*.tmp
