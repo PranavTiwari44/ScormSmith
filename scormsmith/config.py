@@ -17,7 +17,7 @@ class Settings(BaseSettings):
 
     ollama_host: str = "http://localhost:11434"
     llm_model: str = "qwen3.5:9b"
-    alt_llm_model: str | None = "qwen3:30b-a3b"
+    alt_llm_model: str | None = "qwen3:30b-a3b-instruct-2507-q4_K_M"  # non-thinking variant
     embed_model: str = "nomic-embed-text"
     num_ctx: int = Field(default=32768, ge=2048)
     llm_timeout: float = Field(default=300, gt=0)

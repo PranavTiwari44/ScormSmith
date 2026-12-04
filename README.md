@@ -24,7 +24,7 @@ PDF / DOCX / PPTX ─► parse ─► chunk ─► index ─► plan ─► writ
 
 ## Quick start
 
-Needs [uv](https://docs.astral.sh/uv/) and [Ollama](https://ollama.com) (`ollama pull qwen3.5:9b` and `ollama pull nomic-embed-text`).
+Needs [uv](https://docs.astral.sh/uv/) and [Ollama](https://ollama.com) (`ollama pull qwen3.5:9b` and `ollama pull nomic-embed-text`). Optional, for a better knowledge graph: `ollama pull qwen3:30b-a3b-instruct-2507-q4_K_M`.
 
 ```powershell
 git clone https://github.com/PranavTiwari44/ScormSmith.git
