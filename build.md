@@ -165,12 +165,16 @@ class DocumentSet(BaseModel):  # what document.json holds: one Document per inpu
 
 # models/chunk.py
 class Chunk(BaseModel):
-    id: str                   # hash of source file + section id + index
-    section_id: str
+    id: str                   # "c-" + hash of source file + section id + part
+    doc_id: str               # "d1"
+    section_id: str           # exactly one section per chunk
     source_file: str
     heading_path: list[str]   # e.g. ["Safety", "Ladders"]
+    kind: Literal["text", "table"]
+    table_id: str | None      # set for table chunks
+    page: int | None
     text: str
-    token_estimate: int
+    token_estimate: int       # words / 0.75
 
 # models/outline.py
 class LessonPlan(BaseModel):

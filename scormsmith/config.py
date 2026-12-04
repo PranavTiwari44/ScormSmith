@@ -21,6 +21,8 @@ class Settings(BaseSettings):
     embed_model: str = "nomic-embed-text"
     num_ctx: int = Field(default=32768, ge=2048)
     llm_timeout: float = Field(default=300, gt=0)
+    chunk_max_tokens: int = Field(default=600, ge=50)
+    chunk_overlap_tokens: int = Field(default=60, ge=0)
     work_dir: Path = Path("work")
     out_dir: Path = Path("out")
 
