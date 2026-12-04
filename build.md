@@ -3,7 +3,7 @@
 > Turn documents (PDF, DOCX, PPTX) into an interactive SCORM course.
 > Parse → chunk → knowledge graph + vector search (RAG) → plan the course → write lessons → render → package as SCORM.
 
-This file is the plan for building ScormSmith, one milestone at a time. Each milestone ends with working code, tests and a commit. Give this file to Claude Code at the start of each session, and say which milestone you're on.
+This file is the plan for building ScormSmith, one milestone at a time. Each milestone ends with working code, tests and a commit.
 
 ---
 
@@ -23,7 +23,7 @@ This file is the plan for building ScormSmith, one milestone at a time. Each mil
 
 ---
 
-## 2. Design rules (same spirit as TrailSense)
+## 2. Design rules
 
 1. **The AI writes, the code decides.** The LLM only fills in Pydantic schemas. The code validates every answer, retries once with the error if it's invalid, and rejects anything that fails the checks.
 2. **Grounded or it doesn't ship.** Every lesson block has `source_ids`. A block with no sources, or with numbers that aren't in its sources, is rejected.
@@ -38,7 +38,7 @@ This file is the plan for building ScormSmith, one milestone at a time. Each mil
 
 | Part | Choice | Notes |
 |---|---|---|
-| Language | Python 3.12 | Managed with `uv`, like TrailSense |
+| Language | Python 3.12 | Managed with `uv` |
 | CLI | Typer | `scormsmith parse/chunk/index/plan/generate/render/package/build` |
 | Settings | pydantic-settings + `.env` | Model names, `num_ctx`, folders, timeouts |
 | Parsing | Docling | One parser for PDF, DOCX and PPTX; keeps headings, tables and images |
@@ -53,8 +53,6 @@ This file is the plan for building ScormSmith, one milestone at a time. Each mil
 | SCORM | SCORM 1.2, your own small `scorm.js` | Finds the LMS API, sets completion and score |
 | Tests | pytest, pytest-asyncio | Fake LLM and fake store; small fixture documents |
 | Lint and format | ruff | |
-
-**Hardware note (RTX 4060 Ti, 32 GB RAM):** the 9B model is fast enough for development. The 30B-A3B model (a mixture of experts with about 3B parameters active) will run with part of it on the CPU. It's slower but gives a better graph. Building the graph for a 30-page document can take several minutes. That's normal.
 
 ---
 
@@ -240,7 +238,7 @@ Each milestone ends with: tests passing, a README line updated, and a commit wit
 - **Tests:** a long section splits; a short one doesn't; ids are stable across runs; no chunk is empty.
 
 ### M3: LLM client + structured output
-- Reuse the TrailSense pattern: `LLMClient` interface, `OllamaClient`, `FakeLLM`.
+- `LLMClient` interface, `OllamaClient`, `FakeLLM`.
 - `structured.py`: `ask_json(prompt, schema)` sends the Pydantic JSON schema as Ollama's `format`, validates the answer, retries once with the validation error, and raises a clear error if it fails twice.
 - Set `num_ctx` from settings.
 - **Tests:** valid JSON passes; invalid then valid passes on the retry; invalid twice raises.
@@ -269,7 +267,7 @@ Each milestone ends with: tests passing, a README line updated, and a commit wit
 - The prompt gives simple rules for choosing block types: steps or dates → timeline; a set of 3–6 parallel points → carousel; terms and definitions → flipcards or keyterms; a source table with numbers → chart; and always end each lesson with a quiz of 2–3 questions.
 - `checks.py` (runs after every lesson):
   - every block has `source_ids`, and they exist;
-  - **no invented numbers:** every number in a block's text must appear in its cited sources (TrailSense's check, reused);
+  - **no invented numbers:** every number in a block's text must appear in its cited sources;
   - quiz: 3–4 options, exactly one `correct_index` in range, no duplicate options, and an explanation present;
   - chart: `table_id` exists and has numeric columns;
   - image: `image_id` exists.
@@ -332,7 +330,7 @@ Each milestone ends with: tests passing, a README line updated, and a commit wit
   - **quiz validity:** the share of quiz questions that pass;
   - **coverage:** the share of source sections used by the outline;
   - time per stage.
-- Save results to `evals/results/<model>.json` and add a table to the README (one row per run, like TrailSense).
+- Save results to `evals/results/<model>.json` and add a table to the README (one row per run).
 - Compare `qwen3.5:9b` with `qwen3:30b-a3b`.
 
 ### M11: End to end + polish
@@ -364,7 +362,6 @@ Each milestone ends with: tests passing, a README line updated, and a commit wit
 - No secrets in the repo; `.env` is in `.gitignore`.
 - Every stage logs what it did and how long it took.
 - Simple English in the README and code comments.
-- Before each Claude Code session: "Read build.md. We're on milestone Mx. Don't start the next milestone."
 
 ---
 
@@ -374,11 +371,4 @@ Each milestone ends with: tests passing, a README line updated, and a commit wit
 - **Claude as a swap-in** `LLMClient`, plus evals comparing it with the local models.
 - **Image understanding** with a local vision model, to write captions for source images.
 - **SCORM 2004 / cmi5** output options.
-- **Several languages**, reusing the translation workflow idea from dominKnow.
-
----
-
-## 11. Resume line (once M8 is done)
-
-> **ScormSmith** | Python, Docling, LightRAG, LangGraph, NetworkX, Ollama, Pydantic, Jinja2, Chart.js
-> RAG pipeline that turns PDFs, Word files and slide decks into interactive SCORM courses: it parses and chunks documents, builds a knowledge graph, plans lessons, and generates grounded content in a LangGraph generate-check-retry loop where every block cites its source. Charts come only from real source tables, and quizzes are checked by code. Tested in a real LMS.
+- **Several languages.**
