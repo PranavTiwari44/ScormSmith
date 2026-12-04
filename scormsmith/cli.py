@@ -1,10 +1,15 @@
 """Command line interface."""
 
+import logging
+from pathlib import Path
+
 import typer
 
 from scormsmith import __version__
 from scormsmith.config import get_settings
 from scormsmith.doctor import run_doctor
+from scormsmith.parse.base import ParseError, Parser, check_supported
+from scormsmith.parse.stage import parse_files
 
 app = typer.Typer(
     help="Turn PDF, DOCX and PPTX documents into interactive SCORM 1.2 courses.",
@@ -25,6 +30,43 @@ def main(
     ),
 ) -> None:
     """ScormSmith command line."""
+    # Our own stage logs (what was done, how long it took); keep library logs quiet.
+    logging.basicConfig(level=logging.WARNING, format="%(message)s")
+    logging.getLogger("scormsmith").setLevel(logging.INFO)
+
+
+def _make_parser() -> Parser:
+    from scormsmith.parse.docling_parser import DoclingParser
+
+    return DoclingParser()
+
+
+@app.command()
+def parse(
+    files: list[Path] = typer.Argument(..., help="PDF, DOCX or PPTX files, in course order."),
+    course: str = typer.Option(..., "--course", "-c", help="Course name (folder under work/)."),
+) -> None:
+    """Parse documents into work/<course>/document.json."""
+    course_dir = get_settings().course_dir(course)
+    try:
+        for path in files:  # check first, so a bad path fails before Docling's slow start-up
+            check_supported(path)
+        doc_set = parse_files(files, course_dir, _make_parser())
+    except ParseError as exc:
+        typer.secho(str(exc), fg="red")
+        raise typer.Exit(code=1) from exc
+
+    for doc in doc_set.documents:
+        typer.echo(f"{doc.id}  {doc.source_file}: {doc.title!r}, {len(doc.sections)} sections")
+        for s in doc.sections:
+            extras = []
+            if s.tables:
+                extras.append(f"{len(s.tables)} table(s)")
+            if s.images:
+                extras.append(f"{len(s.images)} image(s)")
+            suffix = f"  [{', '.join(extras)}]" if extras else ""
+            typer.echo(f"    {s.id}  {'  ' * (s.level - 1)}{s.heading}{suffix}")
+    typer.secho(f"Wrote {course_dir / 'document.json'}", fg="green")
 
 
 @app.command()

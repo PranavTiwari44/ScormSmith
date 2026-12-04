@@ -1,22 +1,146 @@
-# ScormSmith
+<div align="center">
+  <img src="docs/scormsmith-logo.svg" alt="ScormSmith" width="360" />
+  <p><strong>Turn documents into interactive SCORM courses. The AI writes, the code decides, and every block cites its source.</strong></p>
 
-Turn documents (PDF, DOCX, PPTX) into an interactive SCORM 1.2 course. Everything runs locally with Ollama and costs $0.
+  ![Python](https://img.shields.io/badge/Python-3.12-3776AB?logo=python&logoColor=white)
+  ![Pydantic](https://img.shields.io/badge/Pydantic-2-E92063?logo=pydantic&logoColor=white)
+  ![Docling](https://img.shields.io/badge/Docling-2-5A3FC0)
+  ![Ollama](https://img.shields.io/badge/Ollama-local-000000?logo=ollama&logoColor=white)
+  ![SCORM](https://img.shields.io/badge/SCORM-1.2-E8710A)
+  ![Tests](https://img.shields.io/badge/tests-15%20passing-2E7D32)
+</div>
+
+## About
+
+Give ScormSmith a PDF, a Word file or a slide deck, and it builds an interactive e-learning course you can upload to any LMS (Moodle, SCORM Cloud and others). The course has lessons with carousels, flip cards, timelines, charts made from the source tables, quizzes and a concept map of how the topics connect.
+
+Everything runs locally and costs $0: a local AI model (Ollama) writes the lessons, and a knowledge graph plus vector search (LightRAG) finds the right source passages for each one.
+
+**How a document becomes a course:**
+
+```
+PDF / DOCX / PPTX ─► parse ─► chunk ─► index (knowledge graph + vectors)
+                                                  │
+SCORM .zip ◄── package ◄── render ◄── write lessons ◄── plan the course
+                                      (checked, cited)     (you can edit the outline)
+```
+
+The key rule: **the AI writes, the code decides.** The AI only fills in checked JSON. Every lesson block must cite the source sections it came from, and any number it mentions must appear in those sources. Charts are drawn from the real source tables, never from numbers the AI typed.
+
+> **Work in progress.** Parsing works today (milestone 1 of 11). The rest is being built one milestone at a time; see the [roadmap](#roadmap).
+
+## Features
+
+**Working now**
+- **Parse PDF, DOCX and PPTX** into one `document.json`, with [Docling](https://github.com/docling-project/docling):
+  - Sections by heading. In slide decks, each slide is a section, with the slide title as its heading
+  - Tables kept as rows and columns, with their captions (charts will be drawn from these later)
+  - Images saved to disk, with captions, including "Figure 1: ..." lines found under a picture
+  - Bullet lists kept together
+- **Several files in one course**: each file gets an id (`d1`, `d2`, ...) that prefixes every section id (`d2-s003`). Citations stay unique, and adding a file never renumbers another
+- **Clear errors** for unsupported file types, missing files and documents with no text (such as scanned PDFs)
+- **`scormsmith doctor`** checks that Ollama is running and the models are pulled, and prints the `ollama pull` command for anything missing
+
+**Planned** (see the [roadmap](#roadmap))
+- Heading-aware chunking, a LightRAG knowledge graph and vector search, all local
+- A course outline from the graph, saved as JSON so you can edit it before lessons are written
+- Lessons generated in a LangGraph write → check → retry loop: required citations, a no-invented-numbers check and quiz rules
+- A single-page course player (vanilla JS, Chart.js, Cytoscape.js), with every file bundled and no CDN links
+- SCORM 1.2 packaging that reports completion, quiz score and resume to the LMS
+- Evals on real documents, comparing local models
+
+## Run it locally
+
+You need:
+- [uv](https://docs.astral.sh/uv/), which installs the right Python (3.12) for this project
+- [Ollama](https://ollama.com) running, with the models pulled: `ollama pull qwen3.5:9b` and `ollama pull nomic-embed-text`
+
+```powershell
+git clone https://github.com/PranavTiwari44/ScormSmith.git
+cd ScormSmith
+cp .env.example .env    # optional: models, context size, folders
+uv sync
+uv run scormsmith doctor
+```
+
+Parse some documents into a course folder:
+
+```powershell
+uv run scormsmith parse guide.pdf handbook.docx slides.pptx --course demo
+```
+
+```
+d1  sample.pdf: 'Ladder Safety Basics', 3 sections
+    d1-s001  Choosing a Ladder  [1 table(s)]
+    d1-s002  Setting Up the Ladder
+    d1-s003  The 4-to-1 Rule
+d2  sample.docx: 'Working at Heights', 3 sections
+    d2-s001  Know the Hazards
+    d2-s002  Use Fall Protection  [1 image(s)]
+    d2-s003  Inspect Your Equipment
+...
+Wrote work\demo\document.json
+```
+
+The first PDF downloads Docling's layout models (a few hundred MB, once). After that, parsing works offline: a small PDF takes about 15 seconds on a CPU, and DOCX and PPTX files take well under a second.
+
+## Tests
+
+```powershell
+uv run pytest    # 15 tests, about 20 seconds
+```
+
+The parser tests run the real Docling parser on three tiny documents (a PDF with a table, a Word file with an image, a 3-slide deck), and check the exact headings, table rows, captions and ids. The documents are generated by a script, so their content is in the repo:
+
+```powershell
+uv run python tests/fixtures/make_fixtures.py
+```
+
+The command-line tests use a fake parser and a faked HTTP server, so they run instantly. No test needs an AI model or the internet. Tests that need a real model will be marked `live` and are skipped by default.
+
+## Design rules
+
+1. **The AI writes, the code decides.** The AI only fills in Pydantic schemas. The code validates every answer, retries once with the error, and rejects what still fails.
+2. **Grounded or it doesn't ship.** Every lesson block cites source section ids. A block with no sources, or with numbers that aren't in its sources, is rejected.
+3. **Swappable parts.** The app talks to interfaces (`Parser`, `LLMClient`, `KnowledgeStore`), so Ollama could become Claude, or LightRAG a simpler store, without touching the rest.
+4. **Every stage saves JSON to disk.** Rerun one stage, inspect its output, or hand-edit it (like the course outline) before the next one.
+5. **Tests never need a model or the internet.** A scripted fake LLM and a fake knowledge store stand in. Real-model checks live in `evals/`.
+
+## Roadmap
+
+| | Milestone | What it adds |
+|---|---|---|
+| ✅ | M0 Setup | Project, settings, `scormsmith doctor` |
+| ✅ | M1 Parse | PDF, DOCX and PPTX → `document.json` |
+| ⏳ | M2 Chunk | Heading-aware chunks with stable ids; tables as their own chunks |
+| ⏳ | M3 LLM client | Structured JSON output with one retry on invalid answers |
+| ⏳ | M4 Knowledge store | LightRAG knowledge graph + vector search, mapped back to section ids |
+| ⏳ | M5 Plan | Course outline from the documents and the graph, editable by hand |
+| ⏳ | M6 Generate | Lessons with grounding, number and quiz checks; then a LangGraph loop |
+| ⏳ | M7 Render | The course player: carousels, flip cards, timelines, charts, quizzes |
+| ⏳ | M8 Package | SCORM 1.2 zip, tested in a real LMS |
+| ⏳ | M9 Concept map | Interactive graph of the main topics and the lessons that cover them |
+| ⏳ | M10 Evals | Retrieval hit rate, grounding pass rate, quiz validity, coverage per model |
+| ⏳ | M11 End to end | `scormsmith build` runs every stage, with a pause to review the outline |
 
 The full plan is in [build.md](build.md).
 
-## Setup
-
-You need [uv](https://docs.astral.sh/uv/) and [Ollama](https://ollama.com/).
+## Project layout
 
 ```
-ollama pull qwen3.5:9b
-ollama pull nomic-embed-text
-uv sync
-cp .env.example .env        # optional: change models, num_ctx, folders
-uv run scormsmith doctor    # checks Ollama and the models
-uv run pytest
+scormsmith/
+  cli.py             the commands: doctor, parse (more each milestone)
+  config.py          settings from .env (models, context size, folders)
+  doctor.py          checks Ollama and the models
+  models/            data shapes (Pydantic): document, and later chunk, outline, lesson
+  parse/             the Parser interface, the Docling parser and the parse stage
+tests/
+  fixtures/          tiny generated PDF, DOCX and PPTX, and the script that makes them
+docs/                logo (screenshots of a real course will go here)
+build.md             the build plan, milestone by milestone
 ```
 
-## Progress
+## Limitations
 
-- [x] M0: Project setup. `scormsmith doctor` checks that Ollama is running and the models are pulled.
+- **Scanned PDFs** (pictures of pages) aren't supported yet. Text recognition (OCR) is turned off to keep parsing fast.
+- **PDF heading levels are flat.** Docling reports every PDF heading as level 1, so sub-headings become their own top-level sections. DOCX and PPTX keep their real levels.

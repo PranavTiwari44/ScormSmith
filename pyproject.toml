@@ -9,9 +9,11 @@ dependencies = [
     "pydantic>=2.7",
     "pydantic-settings>=2.3",
     "httpx>=0.27",
+    "docling>=2.156,<3",
 ]
 # Heavier dependencies are added in the milestone that needs them:
-#   M1 docling, M4 lightrag-hku + networkx, M6b langgraph, M7 jinja2.
+#   M4 lightrag-hku + networkx, M6b langgraph, M7 jinja2.
+# Docling installs CPU-only PyTorch from PyPI on Windows; that is enough for parsing.
 
 [project.scripts]
 scormsmith = "scormsmith.cli:app"
@@ -20,6 +22,7 @@ scormsmith = "scormsmith.cli:app"
 dev = [
     "pytest>=8",
     "pytest-asyncio>=0.23",
+    "reportlab>=5.1.3",
     "ruff>=0.5",
 ]
 
@@ -37,6 +40,10 @@ extend-exclude = ["*.md"]
 
 [tool.ruff.lint]
 select = ["E", "F", "I", "B", "UP", "SIM"]
+
+[tool.ruff.lint.flake8-bugbear]
+# Typer declares CLI arguments with function calls in defaults; that is the intended use.
+extend-immutable-calls = ["typer.Argument", "typer.Option"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

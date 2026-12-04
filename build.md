@@ -146,7 +146,7 @@ class Image(BaseModel):
     caption: str | None
 
 class Section(BaseModel):
-    id: str                   # stable, e.g. "s-003"
+    id: str                   # stable, prefixed with the document id, e.g. "d1-s003"
     heading: str
     level: int                # 1 = top heading
     text: str
@@ -155,9 +155,13 @@ class Section(BaseModel):
     images: list[Image] = []
 
 class Document(BaseModel):
+    id: str                   # "d1", "d2", ... in the order the files were given
     source_file: str
     title: str
     sections: list[Section]
+
+class DocumentSet(BaseModel):  # what document.json holds: one Document per input file
+    documents: list[Document]
 
 # models/chunk.py
 class Chunk(BaseModel):

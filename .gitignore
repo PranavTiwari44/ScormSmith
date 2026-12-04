@@ -13,6 +13,9 @@ dist/
 # Secrets and local settings
 .env
 
+# Personal notes
+LEARNINGS.md
+
 # Pipeline output
 work/
 out/
